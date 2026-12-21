@@ -1,11 +1,15 @@
 package com.koushik.krikbuzz;
 
 import java.util.Random;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
 public class Simulator {
+
+    private static final Logger log = LoggerFactory.getLogger(Simulator.class);
 
     private static final String[] BATTERS = {
         "Arjun", "Rahul", "Vikram", "Sameer", "Nikhil",
@@ -15,6 +19,7 @@ public class Simulator {
     private static final int[] RUNS = {0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 4, 4, 6};
 
     private final MatchHub hub;
+    private final BallRepository repository;
     private Random random = new Random(42);
     private long seq;
     private int matchNo = 1;
@@ -26,12 +31,31 @@ public class Simulator {
     private int striker = 0;
     private int nonStriker = 1;
 
-    public Simulator(MatchHub hub) {
+    public Simulator(MatchHub hub, BallRepository repository) {
         this.hub = hub;
+        this.repository = repository;
+        restoreFromDb();
+    }
+
+    private void restoreFromDb() {
+        repository.loadState().ifPresent(state -> {
+            this.seq = state.seq();
+            this.matchNo = state.matchNo();
+            this.innings = state.innings();
+            this.target = state.target();
+            this.runs = state.runs();
+            this.wickets = state.wickets();
+            this.legalBalls = state.legalBalls();
+            this.striker = state.striker();
+            this.nonStriker = state.nonStriker();
+            this.random = new Random(42L + state.seq());
+            log.info("Resumed demo match at seq={} (match {}, innings {}, {}/{} in {}.{} overs)",
+                    seq, matchNo, innings, runs, wickets, legalBalls / 6, legalBalls % 6);
+        });
     }
 
     @Scheduled(fixedRate = 2500)
-    public void bowl() {
+    public synchronized void bowl() {
         int over = legalBalls / 6 + 1;
         int ballInOver = legalBalls % 6 + 1;
         String batter = BATTERS[striker];
@@ -43,54 +67,82 @@ public class Simulator {
         int offBat = (wicket || "wide".equals(extra)) ? 0 : RUNS[random.nextInt(RUNS.length)];
         int ballRuns = offBat + (extra == null ? 0 : 1);
 
-        runs += ballRuns;
-        if (extra == null) {
-            legalBalls++;
-        }
+        int nextRuns = runs + ballRuns;
+        int nextLegalBalls = extra == null ? legalBalls + 1 : legalBalls;
+        int nextStriker = striker;
+        int nextNonStriker = nonStriker;
+        int nextWickets = wickets;
+
         if (offBat % 2 == 1) {
-            swapStrike();
+            int tmp = nextStriker;
+            nextStriker = nextNonStriker;
+            nextNonStriker = tmp;
         }
         if (wicket) {
-            wickets++;
-            if (wickets < 10) {
-                striker = wickets + 1;
+            nextWickets++;
+            if (nextWickets < 10) {
+                nextStriker = nextWickets + 1;
             }
         }
-        if (extra == null && legalBalls % 6 == 0) {
-            swapStrike();
+        if (extra == null && nextLegalBalls % 6 == 0) {
+            int tmp = nextStriker;
+            nextStriker = nextNonStriker;
+            nextNonStriker = tmp;
         }
 
-        double runRate = legalBalls == 0 ? 0.0 : Math.round(runs * 600.0 / legalBalls) / 100.0;
-        hub.publish(new Ball(
-                "ball", ++seq, matchNo, innings, over, ballInOver,
+        long nextSeq = seq + 1;
+        double runRate = nextLegalBalls == 0 ? 0.0 : Math.round(nextRuns * 600.0 / nextLegalBalls) / 100.0;
+        Ball delivered = new Ball(
+                "ball", nextSeq, matchNo, innings, over, ballInOver,
                 batter, bowler, ballRuns, extra, wicket,
-                runs, wickets, legalBalls / 6 + "." + legalBalls % 6, runRate));
+                nextRuns, nextWickets, nextLegalBalls / 6 + "." + nextLegalBalls % 6, runRate);
 
-        boolean chased = innings == 2 && runs >= target;
-        if (wickets == 10 || legalBalls == 120 || chased) {
-            nextInnings();
+        int nextMatchNo = matchNo;
+        int nextInnings = innings;
+        int nextTarget = target;
+        boolean chased = innings == 2 && nextRuns >= target;
+        boolean resetRandom = false;
+        if (nextWickets == 10 || nextLegalBalls == 120 || chased) {
+            if (innings == 1) {
+                nextTarget = nextRuns + 1;
+                nextInnings = 2;
+            } else {
+                nextInnings = 1;
+                nextMatchNo = matchNo + 1;
+                nextTarget = 0;
+                resetRandom = true;
+            }
+            nextRuns = 0;
+            nextWickets = 0;
+            nextLegalBalls = 0;
+            nextStriker = 0;
+            nextNonStriker = 1;
         }
-    }
 
-    private void swapStrike() {
-        int temp = striker;
-        striker = nonStriker;
-        nonStriker = temp;
-    }
+        BallRepository.MatchState nextState = new BallRepository.MatchState(
+                nextSeq, nextMatchNo, nextInnings, nextTarget,
+                nextRuns, nextWickets, nextLegalBalls, nextStriker, nextNonStriker);
 
-    private void nextInnings() {
-        if (innings == 1) {
-            target = runs + 1;
-            innings = 2;
-        } else {
-            innings = 1;
-            matchNo++;
+        try {
+            repository.saveBallAndState(delivered, nextState);
+        } catch (Exception e) {
+            log.error("Failed to persist ball seq={}: {}", nextSeq, e.getMessage());
+            return;
+        }
+
+        seq = nextSeq;
+        matchNo = nextMatchNo;
+        innings = nextInnings;
+        target = nextTarget;
+        runs = nextRuns;
+        wickets = nextWickets;
+        legalBalls = nextLegalBalls;
+        striker = nextStriker;
+        nonStriker = nextNonStriker;
+        if (resetRandom) {
             random = new Random(42);
         }
-        runs = 0;
-        wickets = 0;
-        legalBalls = 0;
-        striker = 0;
-        nonStriker = 1;
+
+        hub.publish(delivered);
     }
 }

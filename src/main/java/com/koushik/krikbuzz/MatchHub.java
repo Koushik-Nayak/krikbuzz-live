@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class MatchHub {
 
-    private static final int MAX_HISTORY = 5000;
+    private static final int MAX_HISTORY = BallRepository.RETAINED_BALLS;
 
     private record StoredBall(Ball ball, String json) {
     }
@@ -29,8 +29,11 @@ public class MatchHub {
     private final Map<String, Client> clients = new HashMap<>();
     private final ObjectMapper mapper;
 
-    public MatchHub(ObjectMapper mapper) {
+    public MatchHub(ObjectMapper mapper, BallRepository repository) {
         this.mapper = mapper;
+        for (Ball ball : repository.loadRecentBalls(MAX_HISTORY)) {
+            history.addLast(new StoredBall(ball, mapper.writeValueAsString(ball)));
+        }
     }
 
     public synchronized void publish(Ball ball) {

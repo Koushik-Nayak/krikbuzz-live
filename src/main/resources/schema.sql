@@ -1,0 +1,35 @@
+CREATE TABLE IF NOT EXISTS balls (
+    seq BIGINT PRIMARY KEY,
+    match_id VARCHAR(50) NOT NULL DEFAULT 'demo',
+    match_no INT NOT NULL,
+    innings INT NOT NULL,
+    over_no INT NOT NULL,
+    ball_no INT NOT NULL,
+    batter VARCHAR(64) NOT NULL,
+    bowler VARCHAR(64) NOT NULL,
+    runs INT NOT NULL,
+    extra VARCHAR(16),
+    wicket BOOLEAN NOT NULL,
+    total_runs INT NOT NULL,
+    wickets INT NOT NULL,
+    overs VARCHAR(16) NOT NULL,
+    run_rate DOUBLE PRECISION NOT NULL,
+    commentary TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_balls_match_seq ON balls (match_id, seq);
+
+CREATE TABLE IF NOT EXISTS match_state (
+    match_id VARCHAR(50) PRIMARY KEY,
+    seq BIGINT NOT NULL,
+    match_no INT NOT NULL,
+    innings INT NOT NULL,
+    target INT NOT NULL,
+    runs INT NOT NULL,
+    wickets INT NOT NULL,
+    legal_balls INT NOT NULL,
+    striker INT NOT NULL,
+    non_striker INT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
