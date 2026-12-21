@@ -69,6 +69,13 @@ public class MatchHub {
         }
     }
 
+    public synchronized void broadcast(Object message) {
+        String json = mapper.writeValueAsString(message);
+        for (Client client : List.copyOf(clients.values())) {
+            send(client, json);
+        }
+    }
+
     public synchronized void leave(WebSocketSession session) {
         Client client = clients.remove(session.getId());
         if (client != null) {

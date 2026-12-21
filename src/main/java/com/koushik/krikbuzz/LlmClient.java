@@ -20,10 +20,14 @@ public class LlmClient {
     }
 
     public Optional<String> chat(String system, String user) {
+        return chat(system, user, "openai/gpt-oss-20b");
+    }
+
+    public Optional<String> chat(String system, String user, String model) {
         if (key.isEmpty()) return Optional.empty();
         try {
             String body = mapper.writeValueAsString(Map.of(
-                    "model", "openai/gpt-oss-20b", "reasoning_effort", "low",
+                    "model", model, "reasoning_effort", "low",
                     "max_completion_tokens", 2000,
                     "messages", List.of(Map.of("role", "system", "content", system),
                             Map.of("role", "user", "content", user))));
