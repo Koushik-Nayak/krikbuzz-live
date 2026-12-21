@@ -7,4 +7,4 @@ RUN mvn -q clean package -DskipTests
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-CMD ["java", "-XX:MaxRAMPercentage=70", "-jar", "app.jar"]
+CMD ["java", "-Xmx280m", "-Xss256k", "-XX:+UseContainerSupport", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

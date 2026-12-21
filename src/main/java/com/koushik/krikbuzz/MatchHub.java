@@ -1,0 +1,105 @@
+package com.koushik.krikbuzz;
+
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.databind.ObjectMapper;
+
+@Component
+public class MatchHub {
+
+    private static final int MAX_HISTORY = 5000;
+
+    private record StoredBall(Ball ball, String json) {
+    }
+
+    private record Client(WebSocketSession session, ExecutorService queue) {
+    }
+
+    private final Deque<StoredBall> history = new ArrayDeque<>();
+    private final Map<String, Client> clients = new HashMap<>();
+    private final ObjectMapper mapper;
+
+    public MatchHub(ObjectMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    public synchronized void publish(Ball ball) {
+        String json = mapper.writeValueAsString(ball);
+        history.addLast(new StoredBall(ball, json));
+        if (history.size() > MAX_HISTORY) {
+            history.removeFirst();
+        }
+        for (Client client : List.copyOf(clients.values())) {
+            send(client, json);
+        }
+    }
+
+    // Same lock as publish(): missed balls queue before any live ball arrives.
+    public synchronized void join(WebSocketSession session, Long since) {
+        if (!session.isOpen()) {
+            return;
+        }
+        Client client = new Client(
+                session,
+                Executors.newSingleThreadExecutor(Thread.ofVirtual().factory()));
+        clients.put(session.getId(), client);
+        if (since != null) {
+            long minSeq = Math.max(0L, since);
+            for (StoredBall sb : history) {
+                if (client.queue().isShutdown()) {
+                    break;
+                }
+                if (sb.ball().seq() > minSeq) {
+                    send(client, sb.json());
+                }
+            }
+        }
+    }
+
+    public synchronized void leave(WebSocketSession session) {
+        Client client = clients.remove(session.getId());
+        if (client != null) {
+            client.queue().shutdownNow();
+        }
+    }
+
+    public synchronized List<Ball> since(long seq) {
+        long minSeq = Math.max(0L, seq);
+        return history.stream()
+                .map(StoredBall::ball)
+                .filter(b -> b.seq() > minSeq)
+                .toList();
+    }
+
+    private void send(Client client, String json) {
+        if (!client.session().isOpen()) {
+            leave(client.session());
+            return;
+        }
+        try {
+            client.queue().execute(() -> {
+                if (!client.session().isOpen()) {
+                    leave(client.session());
+                    return;
+                }
+                try {
+                    client.session().sendMessage(new TextMessage(json));
+                } catch (IOException | IllegalStateException e) {
+                    leave(client.session());
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // Session was already closed and shut down.
+        }
+    }
+}
