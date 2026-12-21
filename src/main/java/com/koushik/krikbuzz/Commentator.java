@@ -35,8 +35,10 @@ public class Commentator {
 
     public String line(String batter, String bowler, int runs, String extra, boolean wicket) {
         int offBat = runs - (extra == null ? 0 : 1);
-        String result = wicket ? "wicket" : extra != null ? extra + " plus " + offBat : offBat + " runs";
-        String key = bowler + " to " + batter + ": " + result;
+        String[] words = {"no run", "one run", "two runs", "three runs", "FOUR", "five runs", "SIX"};
+        String result = wicket ? "OUT!" : "wide".equals(extra) ? "wide ball"
+                : (extra == null ? "" : "no-ball, ") + words[offBat];
+        String key = bowler + " to " + batter + ", " + result + (wicket ? "" : ".");
         String saved = cache.get(key);
         if (saved != null) return saved;
         missing.add(key);
@@ -49,7 +51,7 @@ public class Commentator {
             List<String> keys = missing.stream().limit(20).toList();
             if (keys.isEmpty() || callsToday >= 30) return;
             callsToday++;
-            llm.chat("Write one short cricket commentary line per input, using only its facts. "
+            llm.chat("Rewrite each input as one short lively cricket commentary line. In 'X to Y', X is the bowler and Y is the batter. Keep both names and the exact result. Invent no shot or fielder. "
                     + "No digits, scores or extra events. Reply only as JSON: {\"lines\":[...]} in input order.",
                     mapper.writeValueAsString(keys)).ifPresent(text -> {
                 var lines = mapper.readTree(text).path("lines");

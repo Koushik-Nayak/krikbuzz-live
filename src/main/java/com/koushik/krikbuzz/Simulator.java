@@ -17,7 +17,7 @@ public class Simulator {
         "Karan", "Aditya", "Manish", "Ravi", "Imran", "Deepak"
     };
     private static final String[] BOWLERS = {"Suresh", "Anil", "Farhan", "Joseph", "Harpreet"};
-    private static final int[] RUNS = {0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 4, 4, 6};
+    private static final int[] RUNS = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 4, 4, 6};
 
     private final MatchHub hub;
     private final BallRepository repository;

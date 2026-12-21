@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Krikbuzz Live</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong>Krikbuzz<b>Live</b></strong>
+  <span id="status" role="status">Connecting…</span>
+  <button id="account">Sign in</button>
+</header>
+<main>
+  <section class="score">
+    <p>Mysuru Lions vs Bengaluru Hawks</p>
+    <p id="total">–</p>
+    <p id="meta">Loading the match…</p>
+    <p id="players"></p>
+    <div id="over" aria-label="This over"></div>
+  </section>
+  <nav aria-label="Match sections">
+    <button data-tab="feed" aria-pressed="true">Live</button>
+    <button data-tab="predict" aria-pressed="false">Predict</button>
+    <button data-tab="chatTab" aria-pressed="false">Chat</button>
+    <button data-tab="askTab" aria-pressed="false">Ask AI</button>
+  </nav>
+
+  <section class="panel" id="feed"><ul id="balls"><li class="empty">Waiting for the first ball…</li></ul></section>
+
+  <section class="panel" id="predict" hidden>
+    <h2 id="predictTitle">Predict the next over</h2>
+    <div id="buckets">
+      <button data-b="0-5">0-5 runs</button>
+      <button data-b="6-10">6-10 runs</button>
+      <button data-b="11+">11+ runs</button>
+    </div>
+    <p class="hint">10 points for the right range, 3 for the next one.</p>
+    <h2>Leaderboard</h2>
+    <ol id="board"><li class="empty">Loading…</li></ol>
+  </section>
+
+  <section class="panel" id="chatTab" hidden>
+    <ul id="chat"><li class="empty">No messages yet. Start the conversation.</li></ul>
+    <form id="chatForm">
+      <input id="text" maxlength="300" placeholder="Say something" aria-label="Chat message" required>
+      <button class="primary">Send</button>
+    </form>
+  </section>
+
+  <section class="panel" id="askTab" hidden>
+    <h2>Ask the match</h2>
+    <form id="askForm">
+      <input id="question" maxlength="200" placeholder="Who is the top scorer?" aria-label="Question" required>
+      <button class="primary">Ask</button>
+    </form>
+    <p id="answer" aria-live="polite"></p>
+  </section>
+</main>
+
+<dialog id="auth" aria-label="Sign in">
+  <form id="authForm">
+    <h2>Join the match</h2>
+    <input id="name" placeholder="Name (for sign up)" aria-label="Name" autocomplete="name">
+    <input id="email" type="email" placeholder="Email" aria-label="Email" required>
+    <input id="password" type="password" placeholder="Password" aria-label="Password" required>
+    <p id="authError" role="alert"></p>
+    <button class="primary" value="login">Log in</button>
+    <button value="signup">Create account</button>
+    <button type="button" id="close">Cancel</button>
+  </form>
+</dialog>
+<p id="notice" role="alert"></p>
+<script src="app.js"></script>
+</body>
+</html>
