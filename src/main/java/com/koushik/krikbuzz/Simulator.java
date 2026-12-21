@@ -1,5 +1,6 @@
 package com.koushik.krikbuzz;
 
+import java.util.Locale;
 import java.util.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,17 +57,61 @@ public class Simulator {
 
     @Scheduled(fixedRate = 2500)
     public synchronized void bowl() {
+        bowlInternal(null);
+    }
+
+    public synchronized Ball simulateNext(String outcome) {
+        String normalized = outcome == null ? null : outcome.trim().toLowerCase(Locale.ROOT);
+        Ball delivered = bowlInternal(normalized);
+        if (delivered == null) {
+            throw new AuthFilter.ApiException(500, "Failed to persist simulated ball");
+        }
+        return delivered;
+    }
+
+    private Ball bowlInternal(String forcedOutcome) {
         int over = legalBalls / 6 + 1;
         int ballInOver = legalBalls % 6 + 1;
         String batter = BATTERS[striker];
         String bowler = BOWLERS[(over - 1) % BOWLERS.length];
 
-        int roll = random.nextInt(100);
-        String extra = roll < 4 ? "wide" : roll < 6 ? "noball" : null;
-        boolean wicket = extra == null && roll < 11;
-        int offBat = (wicket || "wide".equals(extra)) ? 0 : RUNS[random.nextInt(RUNS.length)];
-        int ballRuns = offBat + (extra == null ? 0 : 1);
+        String extra;
+        boolean wicket;
+        int offBat;
 
+        if (forcedOutcome == null || forcedOutcome.isEmpty() || "random".equals(forcedOutcome)) {
+            int roll = random.nextInt(100);
+            extra = roll < 4 ? "wide" : roll < 6 ? "noball" : null;
+            wicket = extra == null && roll < 11;
+            offBat = (wicket || "wide".equals(extra)) ? 0 : RUNS[random.nextInt(RUNS.length)];
+        } else {
+            switch (forcedOutcome) {
+                case "0", "1", "2", "3", "4", "6" -> {
+                    extra = null;
+                    wicket = false;
+                    offBat = Integer.parseInt(forcedOutcome);
+                }
+                case "wicket", "w" -> {
+                    extra = null;
+                    wicket = true;
+                    offBat = 0;
+                }
+                case "wide", "wd" -> {
+                    extra = "wide";
+                    wicket = false;
+                    offBat = 0;
+                }
+                case "noball", "nb" -> {
+                    extra = "noball";
+                    wicket = false;
+                    offBat = 0;
+                }
+                default -> throw new AuthFilter.ApiException(
+                        400, "Invalid outcome. Use: 0, 1, 2, 3, 4, 6, wicket, wide, noball, or random");
+            }
+        }
+
+        int ballRuns = offBat + (extra == null ? 0 : 1);
         int nextRuns = runs + ballRuns;
         int nextLegalBalls = extra == null ? legalBalls + 1 : legalBalls;
         int nextStriker = striker;
@@ -127,7 +172,7 @@ public class Simulator {
             repository.saveBallAndState(delivered, nextState);
         } catch (Exception e) {
             log.error("Failed to persist ball seq={}: {}", nextSeq, e.getMessage());
-            return;
+            return null;
         }
 
         seq = nextSeq;
@@ -144,5 +189,6 @@ public class Simulator {
         }
 
         hub.publish(delivered);
+        return delivered;
     }
 }
