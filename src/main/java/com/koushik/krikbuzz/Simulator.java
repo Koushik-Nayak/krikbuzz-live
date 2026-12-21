@@ -33,8 +33,10 @@ public class Simulator {
     private int nonStriker = 1;
 
     private final PredictionRepository predictions;
+    private final Commentator commentator;
 
-    public Simulator(MatchHub hub, BallRepository repository, PredictionRepository predictions) {
+    public Simulator(MatchHub hub, BallRepository repository, PredictionRepository predictions, Commentator commentator) {
+        this.commentator = commentator;
         this.predictions = predictions;
         this.hub = hub;
         this.repository = repository;
@@ -154,7 +156,8 @@ public class Simulator {
         Ball delivered = new Ball(
                 "ball", nextSeq, matchNo, innings, over, ballInOver,
                 batter, bowler, ballRuns, extra, wicket,
-                nextRuns, nextWickets, nextLegalBalls / 6 + "." + nextLegalBalls % 6, runRate);
+                nextRuns, nextWickets, nextLegalBalls / 6 + "." + nextLegalBalls % 6, runRate,
+                commentator.line(batter, bowler, ballRuns, extra, wicket));
 
         int nextMatchNo = matchNo;
         int nextInnings = innings;

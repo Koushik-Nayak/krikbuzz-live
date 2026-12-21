@@ -32,13 +32,13 @@ public class BallRepository {
                 INSERT INTO balls (
                     seq, match_id, match_no, innings, over_no, ball_no,
                     batter, bowler, runs, extra, wicket,
-                    total_runs, wickets, overs, run_rate
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    total_runs, wickets, overs, run_rate, commentary
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (seq) DO NOTHING
                 """,
                 ball.seq(), DEMO_MATCH, ball.matchNo(), ball.innings(), ball.over(), ball.ball(),
                 ball.batter(), ball.bowler(), ball.runs(), ball.extra(), ball.wicket(),
-                ball.totalRuns(), ball.wickets(), ball.overs(), ball.runRate());
+                ball.totalRuns(), ball.wickets(), ball.overs(), ball.runRate(), ball.commentary());
 
         jdbc.update(
                 """
@@ -72,10 +72,10 @@ public class BallRepository {
         return jdbc.query(
                 """
                 SELECT seq, match_no, innings, over_no, ball_no, batter, bowler,
-                       runs, extra, wicket, total_runs, wickets, overs, run_rate
+                       runs, extra, wicket, total_runs, wickets, overs, run_rate, commentary
                 FROM (
                     SELECT seq, match_no, innings, over_no, ball_no, batter, bowler,
-                           runs, extra, wicket, total_runs, wickets, overs, run_rate
+                           runs, extra, wicket, total_runs, wickets, overs, run_rate, commentary
                     FROM balls
                     WHERE match_id = ?
                     ORDER BY seq DESC
@@ -125,6 +125,7 @@ public class BallRepository {
                 rs.getInt("total_runs"),
                 rs.getInt("wickets"),
                 rs.getString("overs"),
-                rs.getDouble("run_rate"));
+                rs.getDouble("run_rate"),
+                rs.getString("commentary"));
     }
 }

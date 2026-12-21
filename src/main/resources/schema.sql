@@ -56,3 +56,5 @@ CREATE TABLE IF NOT EXISTS predictions (
 -- names are display names, so two fans can share one
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_username_key;
 ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(64);
+
+CREATE TABLE IF NOT EXISTS commentary_cache (k VARCHAR(160) PRIMARY KEY, line TEXT NOT NULL);
