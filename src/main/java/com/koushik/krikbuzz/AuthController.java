@@ -18,10 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private static final Pattern USERNAME_RE = Pattern.compile("^[a-zA-Z0-9_]{3,24}$");
     private static final Pattern EMAIL_RE = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
-    public record SignupRequest(String username, String email, String password) {
+    public record SignupRequest(String email, String password, String name) {
     }
 
     public record LoginRequest(String email, String password) {
@@ -38,13 +37,13 @@ public class AuthController {
 
     @PostMapping("/signup")
     public ResponseEntity<?> signup(@RequestBody(required = false) SignupRequest req) {
-        if (req == null || isBlank(req.username()) || isBlank(req.email()) || isBlank(req.password())) {
-            return badRequest("username, email, and password are required");
+        if (req == null || isBlank(req.name()) || isBlank(req.email()) || isBlank(req.password())) {
+            return badRequest("email, password, and name are required");
         }
-        String username = req.username().trim();
+        String name = req.name().trim();
         String email = UserRepository.normalizeEmail(req.email());
-        if (!USERNAME_RE.matcher(username).matches()) {
-            return badRequest("username must be 3-24 chars (letters, numbers, underscore)");
+        if (name.length() > 64) {
+            return badRequest("name must be at most 64 characters");
         }
         if (!EMAIL_RE.matcher(email).matches()) {
             return badRequest("enter a valid email address");
@@ -55,18 +54,15 @@ public class AuthController {
         if (users.existsByEmail(email)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Email is already registered"));
         }
-        if (users.existsByUsername(username)) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Username is already taken"));
-        }
 
         try {
             String hash = encoder.encode(req.password());
-            UserRepository.PublicUser user = users.create(username, email, hash, "fan").toPublic();
+            UserRepository.PublicUser user = users.create(name, email, hash, "fan").toPublic();
             String token = jwt.sign(user);
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("token", token, "user", user));
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("error", "Email or username is already registered"));
+                    .body(Map.of("error", "Email is already registered"));
         }
     }
 

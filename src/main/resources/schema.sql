@@ -42,3 +42,17 @@ CREATE TABLE IF NOT EXISTS users (
     role VARCHAR(16) NOT NULL DEFAULT 'fan' CHECK (role IN ('fan', 'admin')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS predictions (
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    match_no INT NOT NULL,
+    innings INT NOT NULL,
+    over_no INT NOT NULL,
+    bucket INT NOT NULL,
+    points INT,
+    PRIMARY KEY (user_id, match_no, innings, over_no)
+);
+
+-- names are display names, so two fans can share one
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_username_key;
+ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(64);

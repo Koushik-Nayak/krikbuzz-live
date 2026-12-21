@@ -32,7 +32,10 @@ public class Simulator {
     private int striker = 0;
     private int nonStriker = 1;
 
-    public Simulator(MatchHub hub, BallRepository repository) {
+    private final PredictionRepository predictions;
+
+    public Simulator(MatchHub hub, BallRepository repository, PredictionRepository predictions) {
+        this.predictions = predictions;
         this.hub = hub;
         this.repository = repository;
         restoreFromDb();
@@ -67,6 +70,17 @@ public class Simulator {
             throw new AuthFilter.ApiException(500, "Failed to persist simulated ball");
         }
         return delivered;
+    }
+
+    // synchronized with bowl(), so an over cannot start while a prediction is saved
+    public synchronized void predict(long userId, int forInnings, int over, int bucket) {
+        if (forInnings != innings || over > 20
+                || over != predictions.lastStartedOver(matchNo, innings) + 1) {
+            throw new AuthFilter.ApiException(409, "Predictions are open only for the next over");
+        }
+        if (!predictions.insert(userId, matchNo, innings, over, bucket)) {
+            throw new AuthFilter.ApiException(409, "You already predicted this over");
+        }
     }
 
     private Ball bowlInternal(String forcedOutcome) {
@@ -189,6 +203,16 @@ public class Simulator {
         }
 
         hub.publish(delivered);
+
+        boolean overDone = (delivered.extra() == null && delivered.ball() == 6)
+                || innings != delivered.innings();
+        if (overDone) {
+            try {
+                predictions.score(delivered.matchNo(), delivered.innings(), delivered.over());
+            } catch (Exception e) {
+                log.error("Scoring failed: {}", e.getMessage());
+            }
+        }
         return delivered;
     }
 }

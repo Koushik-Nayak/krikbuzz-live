@@ -15,7 +15,7 @@ public class UserRepository {
         }
     }
 
-    public record PublicUser(long id, String username, String email, String role) {
+    public record PublicUser(long id, @com.fasterxml.jackson.annotation.JsonProperty("name") String username, String email, String role) {
     }
 
     private final JdbcTemplate jdbc;
