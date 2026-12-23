@@ -48,14 +48,18 @@ public class Commentator {
     private void fill() {
         try {
             if (!day.equals(LocalDate.now())) { day = LocalDate.now(); callsToday = 0; }
-            List<String> keys = missing.stream().limit(20).toList();
+            List<String> keys = missing.stream().limit(10).toList();
             if (keys.isEmpty() || callsToday >= 30) return;
             callsToday++;
+            System.out.println("Commentary: asking for " + keys.size() + " lines");
             llm.chat("Rewrite each input as one short lively cricket commentary line. In 'X to Y', X is the bowler and Y is the batter. Keep both names and the exact result. Invent no shot or fielder. "
                     + "No digits, scores or extra events. Reply only as JSON: {\"lines\":[...]} in input order.",
                     mapper.writeValueAsString(keys)).ifPresent(text -> {
-                var lines = mapper.readTree(text).path("lines");
-                if (lines.size() != keys.size()) return;
+                var lines = mapper.readTree(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1)).path("lines");
+                if (lines.size() != keys.size()) {
+                    System.out.println("Commentary: wrong count " + lines.size());
+                    return;
+                }
                 for (int i = 0; i < keys.size(); i++) {
                     String line = lines.path(i).asString("");
                     if (line.isBlank()) continue;
