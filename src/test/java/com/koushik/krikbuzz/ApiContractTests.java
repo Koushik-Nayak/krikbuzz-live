@@ -1,5 +1,7 @@
 package com.koushik.krikbuzz;
 
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -105,6 +108,41 @@ class ApiContractTests {
     }
 
     @Test
+    void authHappyPathSignupAndLogin() throws Exception {
+        when(users.existsByEmail("newfan@krikbuzz.demo")).thenReturn(false);
+        when(users.create(eq("New Fan"), eq("newfan@krikbuzz.demo"), anyString(), eq("fan")))
+                .thenReturn(new UserRepository.UserRow(9L, "New Fan", "newfan@krikbuzz.demo", "hashed", "fan"));
+
+        mvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"newfan@krikbuzz.demo\",\"password\":\"FanDemo123!\",\"name\":\"New Fan\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.user.id").value(9))
+                .andExpect(jsonPath("$.user.name").value("New Fan"))
+                .andExpect(jsonPath("$.user.email").value("newfan@krikbuzz.demo"))
+                .andExpect(jsonPath("$.user.role").value("fan"));
+
+        String hash = new BCryptPasswordEncoder().encode("FanDemo123!");
+        when(users.findByEmail("fan@krikbuzz.demo"))
+                .thenReturn(Optional.of(new UserRepository.UserRow(1L, "Demo Fan", "fan@krikbuzz.demo", hash, "fan")));
+
+        mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"fan@krikbuzz.demo\",\"password\":\"FanDemo123!\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.user.name").value("Demo Fan"))
+                .andExpect(jsonPath("$.user.email").value("fan@krikbuzz.demo"))
+                .andExpect(jsonPath("$.user.role").value("fan"));
+
+        mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"fan@krikbuzz.demo\",\"password\":\"WrongPass!\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void simulateRequiresAdminRole() throws Exception {
         String fanToken = jwt.sign(new UserRepository.PublicUser(
                 1L, "Demo Fan", "fan@krikbuzz.demo", "fan"));
@@ -172,4 +210,5 @@ class ApiContractTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.leaderboard[0].name").value("Demo Fan"));
     }
+
 }
