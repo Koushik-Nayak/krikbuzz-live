@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -42,8 +43,23 @@ public class MatchHub {
         if (history.size() > MAX_HISTORY) {
             history.removeFirst();
         }
+        List<Client> targets = List.copyOf(clients.values());
+        long started = System.nanoTime();
+        AtomicInteger left = new AtomicInteger(targets.size());
+        for (Client client : targets) {
+            send(client, json, () -> {
+                if (left.decrementAndGet() == 0 && targets.size() >= 20) {
+                    System.out.printf("Ball %d sent to %d clients in %d ms%n", ball.seq(),
+                            targets.size(), (System.nanoTime() - started) / 1_000_000);
+                }
+            });
+        }
+    }
+
+    public synchronized void broadcast(Object message) {
+        String json = mapper.writeValueAsString(message);
         for (Client client : List.copyOf(clients.values())) {
-            send(client, json);
+            send(client, json, () -> { });
         }
     }
 
@@ -63,16 +79,9 @@ public class MatchHub {
                     break;
                 }
                 if (sb.ball().seq() > minSeq) {
-                    send(client, sb.json());
+                    send(client, sb.json(), () -> { });
                 }
             }
-        }
-    }
-
-    public synchronized void broadcast(Object message) {
-        String json = mapper.writeValueAsString(message);
-        for (Client client : List.copyOf(clients.values())) {
-            send(client, json);
         }
     }
 
@@ -91,25 +100,28 @@ public class MatchHub {
                 .toList();
     }
 
-    private void send(Client client, String json) {
+    private void send(Client client, String json, Runnable done) {
         if (!client.session().isOpen()) {
             leave(client.session());
+            done.run();
             return;
         }
         try {
             client.queue().execute(() -> {
-                if (!client.session().isOpen()) {
-                    leave(client.session());
-                    return;
-                }
                 try {
-                    client.session().sendMessage(new TextMessage(json));
+                    if (client.session().isOpen()) {
+                        client.session().sendMessage(new TextMessage(json));
+                    } else {
+                        leave(client.session());
+                    }
                 } catch (IOException | IllegalStateException e) {
                     leave(client.session());
+                } finally {
+                    done.run();
                 }
             });
         } catch (RejectedExecutionException ignored) {
-            // Session was already closed and shut down.
+            done.run();
         }
     }
 }
