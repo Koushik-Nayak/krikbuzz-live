@@ -4,20 +4,29 @@ Real-time cricket match centre built with **Spring Boot 4.2.1 (Java 21)**, **Pos
 
 ## 1. System Flow
 
-    Browser (index.html, style.css, app.js)
-       |  REST (Bearer JWT)         |  WS /ws?matchId=demo&since=<seq>
-       v                            v
-    Spring Boot 4.2.1 (Render Free Docker)
-       |-- AuthFilter (JWT) -> Auth/Match/Prediction/Chat/Ask controllers
-       |-- Simulator (always-live demo match, ~2.5s cadence)
-       |     |-- Commentator.line() -> ConcurrentHashMap lookup (non-blocking)
-       |     |-- BallRepository.saveBallAndState() (@Transactional)
-       |     |-- MatchHub.publish() -> per-client FIFO virtual-thread queues
-       |     +-- PredictionRepository.score() (on over completion)
-       +-- Commentator scheduler (virtual thread, every 60s, <=40 calls/day)
-              |                                  |
-              v (Hikari pool = 5)                v (HTTPS)
-       PostgreSQL 18 (Aiven Free)            Groq API
+ ```mermaid
+flowchart TD
+    B["Browser (index.html, style.css, app.js)"]
+
+    subgraph SB["Spring Boot 4.2.1 (Render Free Docker)"]
+        C["AuthFilter (JWT) → REST Controllers"]
+        S["Simulator (~2.5s cadence)"]
+        CL["Commentator.line() (cache lookup)"]
+        BR["BallRepository.saveBallAndState()"]
+        H["MatchHub (FIFO virtual-thread queues)"]
+        PR["PredictionRepository.score()"]
+        CS["Commentator Scheduler (60s, max 40/day)"]
+        S --> CL
+        S --> BR
+        S --> H
+        S --> PR
+    end
+
+    B -->|"REST (Bearer JWT)"| C
+    B -->|"WS /ws (since=seq)"| H
+    SB -->|"Hikari pool = 5"| DB[("PostgreSQL 18 (Aiven Free)")]
+    SB -->|"HTTPS"| AI["Groq API"]
+```
 
 ## 2. Backend Classes (`com.koushik.krikbuzz`)
 
