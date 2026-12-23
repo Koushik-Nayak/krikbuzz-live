@@ -11,7 +11,7 @@ main { max-width:34rem; margin:auto; padding:.75rem; }
 .score { background:linear-gradient(135deg,#0b3d2e,#0a7d4f); color:#fff; border-radius:1rem; padding:1rem; }
 .score p { margin:0; } #total { font-size:3rem; font-weight:800; line-height:1.1; }
 #over { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
-.chip { min-width:2rem; height:2rem; padding:0 .3rem; border-radius:1rem; display:inline-grid; place-items:center; font-weight:700; font-size:.8rem; background:#8883; }
+.chip { min-width:2rem; height:2rem; padding:0 .3rem; border-radius:1rem; display:inline-grid; place-items:center; flex-shrink:0; font-weight:700; font-size:.8rem; background:#8883; }
 .four { background:#1d6fd1; color:#fff; } .six { background:#7b3fc4; color:#fff; } .out { background:#c62f3b; color:#fff; }
 nav { display:grid; grid-template-columns:repeat(4,1fr); gap:.35rem; margin:.75rem 0; }
 button, input { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:.6rem; padding:.6rem .8rem; }
@@ -24,6 +24,7 @@ ul, ol { padding-left:0; list-style:none; margin:.3rem 0; }
 li { padding:.55rem 0; border-bottom:1px solid var(--line); }
 li:last-child { border:0; }
 #balls li { display:flex; gap:.7rem; align-items:center; }
+#balls small { flex-shrink:0; }
 #balls small, .hint, .empty { color:var(--muted); }
 #chat { max-height:45vh; overflow-y:auto; }
 #chatForm, #askForm { display:flex; gap:.4rem; } form input { flex:1; min-width:0; }
@@ -52,12 +53,7 @@ dialog { width:min(22rem,92vw); border:1px solid var(--line); border-radius:1rem
   .score { grid-area:1 / 1; }
   #predict { grid-area:2 / 1; }
   #feed { grid-area:1 / 2 / 3 / 3; }
-  #chatTab { grid-area:1 / 3; }
+  #chatTab, #chatTab[hidden] { grid-area:1 / 3; display:flex; flex-direction:column; overflow:hidden; }
   #askTab { grid-area:2 / 3; }
-  #chat { height:9rem; max-height:none; }
-}
-
-@media (min-width: 1100px) {
-  #chatTab, #chatTab[hidden] { display:flex; flex-direction:column; overflow:hidden; }
-  #chat { flex:1; height:auto; min-height:0; }
+  #chat { flex:1; height:auto; min-height:0; max-height:none; }
 }

@@ -17,6 +17,13 @@ function notice(text) {
   timer = setTimeout(() => $('notice').textContent = '', 4000);
 }
 
+function nextTarget(b) {
+  if (b.over >= 20 || b.wickets >= 10) {
+    return { innings: b.innings === 1 ? 2 : 1, over: 1 };
+  }
+  return { innings: b.innings, over: b.over + 1 };
+}
+
 async function api(url, body) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
@@ -31,10 +38,11 @@ function addBall(b) {
   if (b.seq <= lastSeq) return;     // ignore duplicates
   lastSeq = b.seq;
   current = b;
+  const target = nextTarget(b);
   $('total').textContent = `${b.totalRuns}/${b.wickets}`;
-  $('meta').textContent = `Innings ${b.innings} · ${b.overs} overs · Run rate ${b.runRate}`;
+  $('meta').textContent = `Innings ${b.innings} · ${b.overs} overs · Run rate ${Number(b.runRate).toFixed(2)}`;
   $('players').textContent = `${b.batter} facing ${b.bowler}`;
-  $('predictTitle').textContent = `Predict over ${b.over + 1}`;
+  $('predictTitle').textContent = `Predict innings ${target.innings}, over ${target.over}`;
 
   const mark = b.wicket ? 'W' : b.extra ? b.runs + (b.extra === 'wide' ? 'wd' : 'nb') : String(b.runs);
   const cls = 'chip ' + (b.wicket ? 'out' : b.runs === 4 ? 'four' : b.runs === 6 ? 'six' : '');
@@ -136,10 +144,10 @@ $('buckets').onclick = async e => {
   const bucket = e.target.dataset.b;
   if (!bucket || needLogin()) return;
   if (!current) return notice('Wait for the first ball');
-  const over = current.over + 1;
+  const { innings, over } = nextTarget(current);
   try {
-    await api(API + '/predictions', { innings: current.innings, over, bucket });
-    notice(`Saved: ${bucket} runs in over ${over}`);
+    await api(API + '/predictions', { innings, over, bucket });
+    notice(`Saved: ${bucket} runs in innings ${innings}, over ${over}`);
   } catch (err) { notice(err.message); }
 };
 

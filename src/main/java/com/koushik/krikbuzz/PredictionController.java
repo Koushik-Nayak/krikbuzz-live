@@ -23,17 +23,20 @@ public class PredictionController {
 
     @PostMapping("/predictions")
     public ResponseEntity<Map<String, Object>> predict(@PathVariable String id,
-            @RequestBody PredictionRequest body, HttpServletRequest request) {
+            @RequestBody(required = false) PredictionRequest body, HttpServletRequest request) {
         var user = AuthFilter.requireUser(request);
         checkMatch(id);
-        int bucket = body.bucket() == null ? -1 : switch (body.bucket()) {
+        int bucket = body == null || body.bucket() == null ? -1 : switch (body.bucket()) {
             case "0-5" -> 0;
             case "6-10" -> 1;
             case "11+" -> 2;
             default -> -1;
         };
-        if (bucket < 0 || body.innings() == null || body.over() == null) {
+        if (body == null || bucket < 0 || body.innings() == null || body.over() == null) {
             throw new AuthFilter.ApiException(400, "Send innings, over and bucket (0-5, 6-10, 11+)");
+        }
+        if (body.innings() < 1 || body.innings() > 2 || body.over() < 1 || body.over() > 20) {
+            throw new AuthFilter.ApiException(400, "Innings must be 1-2 and over 1-20");
         }
         simulator.predict(user.id(), body.innings(), body.over(), bucket);
         return ResponseEntity.status(201).body(Map.of("innings", body.innings(),

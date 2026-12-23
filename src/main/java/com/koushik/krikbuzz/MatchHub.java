@@ -10,6 +10,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -17,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class MatchHub {
+    private static final Logger log = LoggerFactory.getLogger(MatchHub.class);
 
     private static final int MAX_HISTORY = BallRepository.RETAINED_BALLS;
 
@@ -49,7 +52,7 @@ public class MatchHub {
         for (Client client : targets) {
             send(client, json, () -> {
                 if (left.decrementAndGet() == 0 && targets.size() >= 20) {
-                    System.out.printf("Ball %d sent to %d clients in %d ms%n", ball.seq(),
+                    log.info("Ball {} sent to {} clients in {} ms", ball.seq(),
                             targets.size(), (System.nanoTime() - started) / 1_000_000);
                 }
             });

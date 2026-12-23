@@ -4,12 +4,16 @@ import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class LlmClient {
+    private static final Logger log = LoggerFactory.getLogger(LlmClient.class);
+
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final ObjectMapper mapper;
     private final String key;
@@ -38,14 +42,14 @@ public class LlmClient {
                     .POST(HttpRequest.BodyPublishers.ofString(body)).build();
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
-                System.err.println("LLM error " + response.statusCode());
+                log.warn("LLM error {}", response.statusCode());
                 return Optional.empty();
             }
             String text = mapper.readTree(response.body())
                     .path("choices").path(0).path("message").path("content").asString("").trim();
             return text.isEmpty() ? Optional.empty() : Optional.of(text);
         } catch (Exception e) {
-            System.err.println("LLM call failed: " + e.getMessage());
+            log.warn("LLM call failed: {}", e.getMessage());
             return Optional.empty();
         }
     }
