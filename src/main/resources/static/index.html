@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Krikbuzz Live</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0a7d4f">
 </head>
 <body>
 <header>
@@ -53,6 +55,7 @@
     <h2>Ask the match</h2>
     <form id="askForm">
       <input id="question" maxlength="200" placeholder="Who is the top scorer?" aria-label="Question" required>
+      <button type="button" id="mic" aria-label="Speak your question">🎤</button>
       <button class="primary">Ask</button>
     </form>
     <p id="answer" aria-live="polite"></p>

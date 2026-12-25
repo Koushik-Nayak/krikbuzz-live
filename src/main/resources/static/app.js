@@ -173,3 +173,19 @@ showUser();
 connect();
 loadBoard();
 setInterval(loadBoard, 15000);
+
+// PWA: install the service worker and show the last known scorecard even when offline
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
+fetch(API + '/balls?since=0').then(r => r.json()).then(d => d.balls.forEach(addBall)).catch(() => {});
+
+// Voice: speak a question to "Ask the match"
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!Rec) { $('mic').hidden = true; } else {
+  $('mic').onclick = () => {
+    const r = new Rec();
+    r.lang = 'en-IN';
+    r.onresult = e => { $('question').value = e.results[0][0].transcript; $('askForm').requestSubmit(); };
+    r.onerror = () => notice('Could not hear you. Try again.');
+    r.start();
+  };
+}
