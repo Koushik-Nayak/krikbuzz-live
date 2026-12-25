@@ -181,11 +181,29 @@ fetch(API + '/balls?since=0').then(r => r.json()).then(d => d.balls.forEach(addB
 // Voice: speak a question to "Ask the match"
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!Rec) { $('mic').hidden = true; } else {
+  let active = null;
   $('mic').onclick = () => {
+    if (active) { active.stop(); return; }
     const r = new Rec();
+    active = r;
     r.lang = 'en-IN';
-    r.onresult = e => { $('question').value = e.results[0][0].transcript; $('askForm').requestSubmit(); };
-    r.onerror = () => notice('Could not hear you. Try again.');
-    r.start();
+    r.onstart = () => { $('mic').textContent = '⏹'; $('mic').setAttribute('aria-label', 'Stop listening'); };
+    r.onresult = e => {
+      $('question').value = e.results[0][0].transcript;
+      $('question').focus();
+      notice('Check the text, then press Ask.');
+    };
+    r.onerror = e => {
+      if (e.error === 'aborted') return;
+      const msg = {
+        'no-speech': 'No speech heard. Try again.',
+        'not-allowed': 'Microphone permission blocked.',
+        'service-not-allowed': 'Voice input is not supported in this browser.',
+        'language-not-supported': 'Voice language en-IN is unavailable here.'
+      }[e.error] || `Voice error: ${e.error}.`;
+      notice(msg);
+    };
+    r.onend = () => { active = null; $('mic').textContent = '🎤'; $('mic').setAttribute('aria-label', 'Speak your question'); };
+    try { r.start(); } catch { active = null; notice('Could not start microphone.'); }
   };
 }
