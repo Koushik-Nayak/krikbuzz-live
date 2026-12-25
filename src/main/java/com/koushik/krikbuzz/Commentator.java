@@ -8,6 +8,7 @@ import java.util.concurrent.*;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
@@ -47,6 +48,8 @@ public class Commentator {
     private ScheduledExecutorService scheduler;
     private LocalDate day = LocalDate.now();
     private int callsToday;
+    @Value("${app.llm.commentary-enabled:true}")
+    private boolean commentaryEnabled = true;
 
     public Commentator(JdbcTemplate jdbc, LlmClient llm, ObjectMapper mapper) {
         this.jdbc = jdbc;
@@ -58,6 +61,10 @@ public class Commentator {
     void start() {
         jdbc.query("SELECT k, line FROM commentary_cache",
                 rs -> { cache.put(rs.getString("k"), rs.getString("line")); });
+        if (!commentaryEnabled) {
+            log.info("Commentary LLM generation disabled; serving cached lines only");
+            return;
+        }
         // own thread, so a slow AI call never delays the simulator
         scheduler = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory());
         scheduler.scheduleWithFixedDelay(this::fill, 20, 60, TimeUnit.SECONDS);
@@ -76,7 +83,7 @@ public class Commentator {
         String key = bowler + " to " + batter + ", " + result + (wicket ? "" : ".");
         String saved = cache.get(key);
         if (saved != null) return saved;
-        if (attempts.getOrDefault(key, 0) < MAX_ATTEMPTS) missing.add(key);
+        if (commentaryEnabled && attempts.getOrDefault(key, 0) < MAX_ATTEMPTS) missing.add(key);
         return key;
     }
 
