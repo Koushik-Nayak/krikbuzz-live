@@ -79,8 +79,8 @@ public class AskController {
         synchronized (times) {
             long now = System.currentTimeMillis();
             while (!times.isEmpty() && now - times.peekFirst() >= 60_000) times.pollFirst();
-            if (times.size() >= 5) {
-                throw new AuthFilter.ApiException(429, "Slow down: 5 questions per minute");
+            if (times.size() >= 10) {
+                throw new AuthFilter.ApiException(429, "Slow down: 10 questions per minute");
             }
             times.addLast(now);
         }
