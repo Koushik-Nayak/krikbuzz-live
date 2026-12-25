@@ -60,6 +60,7 @@ How a reconnecting fan gets every missed ball in order, with no gaps or duplicat
    - `join(session, since)` registers the client and enqueues every buffered ball with `seq > Math.max(0L, since)` onto that client's FIFO queue before releasing the lock.
    - `publish()` cannot acquire the lock until `join()` finishes enqueueing, so every missed ball is strictly ordered ahead of live balls.
 4. When `targets.size() >= 20`, `publish()` logs total fan-out time (measured `1-18 ms` across 50 concurrent WebSocket clients).
+5. The load-test clients measured a first-to-last gap between `12 ms` and over `2 s` across runs. The test ran from a shared Codespaces machine, so this mostly reflects network and client CPU, while server-side fan-out stayed in single-digit to low double-digit milliseconds. Every ball reached every client, and the reconnecting client received every ball in order in every run.
 
 ## 5. Predictions & Locking (`Simulator`)
 
@@ -69,7 +70,7 @@ How a reconnecting fan gets every missed ball in order, with no gaps or duplicat
 ## 6. AI Grounding & Guardrails
 
 - **Commentary (`Commentator`):** `line()` returns the cached line immediately or falls back to the raw delivery key (`Bowler to Batter, result.`) and queues the key for background generation (`scheduleWithFixedDelay` 20s initial / 60s interval, max 10 keys/call, 40 calls/day, 3 attempts/key). `parseLines()` checks valid JSON `{ "lines": [...] }` length. `valid()` rejects echoes, `> 120` chars, missing bowler/batter names, digits, unsupported shot/dismissal terms (`catch`, `bowled`, `lbw`, `yorker`, etc.), role-swap phrases (`batter's delivery`, `bowler sends batter`, etc.), mismatched `FOUR`/`SIX`/boundary/no-run phrases, and missing `wide`/`no-ball` words.
-- **Ask the Match (`AskController`):** `1-200` chars, `5 questions / 60s` per-user rate limit (`429`). Simple `"top scorer"` queries (without complex qualifiers) are answered directly from SQL. Other queries send SQL aggregates (`scores`, `batters`, `bowlers`, separating off-bat runs and excluding wides from balls faced) to Groq. Post-generation guardrail `isGrounded()` extracts all numbers with `BigDecimal.stripTrailingZeros()` and replaces the reply with `"I can't answer that from the match data."` if any number is absent from `DATA`.
+- **Ask the Match (`AskController`):** `1-200` chars, `10 questions / 60s` per-user rate limit (`429`). Simple `"top scorer"` queries (without complex qualifiers) are answered directly from SQL. Other queries send SQL aggregates (`scores`, `batters`, `bowlers`, separating off-bat runs and excluding wides from balls faced) to Groq. Post-generation guardrail `isGrounded()` extracts all numbers with `BigDecimal.stripTrailingZeros()` and replaces the reply with `"I can't answer that from the match data."` if any number is absent from `DATA`.
 - **Chat Moderation (`ChatController`):** `1-300` chars, `5 messages / 10s` per-user rate limit (`429`). Layer 1 regex word list blocks obvious slurs even offline (`422`); Layer 2 uses `openai/gpt-oss-120b` (`BLOCK`/`ALLOW`).
 
 ## 7. Runtime Tuning
@@ -92,5 +93,7 @@ How a reconnecting fan gets every missed ball in order, with no gaps or duplicat
 2. **Fan-out CPU/egress:** Broadcasting every ball from one JVM pushes tail latency above 1 s.
 3. **Database connections:** Concurrent logins, chat, predictions, and Ask queries saturate Hikari (`5`) and Aiven Free (`20` conns).
 4. **Singleton state:** In-memory `MatchHub`, rate limits, and `@Scheduled` simulator cannot run directly on multiple replicas.
+5. **Reconnect storms:** after a network blip, many fans reconnect together and each `join()` replays up to `2000` balls while holding the hub lock. Fix: cap the replay window, let clients catch up over `GET /balls?since=` (cacheable, served from a CDN), and add jittered back-off, which the client already has.
+6. **AI quota:** commentary and Ask depend on a free-tier LLM quota. Commentary is cached per delivery type, and Ask is rate limited per user, so a traffic spike cannot exhaust the quota through commentary.
 
 **Scaling path:** Horizontally scale stateless WebSocket gateway nodes behind a load balancer synced via **Redis Pub/Sub** (replacing per-client executors with bounded non-blocking queues), isolate `Simulator` as a single leader/worker, move rate limits to Redis, and put **PgBouncer** + read replicas/caching in front of PostgreSQL.
