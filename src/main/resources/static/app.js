@@ -183,7 +183,7 @@ const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const IOS_BROWSER = /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);  // third-party browsers on iOS cannot use speech recognition
 if (!Rec || IOS_BROWSER) {
   $('mic').hidden = true;
-  $('question').placeholder = 'Who is the top scorer? (tip: use your keyboard mic to dictate)';
+  $('question').placeholder = 'Ask a question (tip: use keyboard mic)';
 } else {
   let active = null;
   $('mic').onclick = () => {
