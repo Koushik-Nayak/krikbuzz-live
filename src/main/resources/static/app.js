@@ -180,7 +180,11 @@ fetch(API + '/balls?since=0').then(r => r.json()).then(d => d.balls.forEach(addB
 
 // Voice: speak a question to "Ask the match"
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!Rec) { $('mic').hidden = true; } else {
+const IOS_BROWSER = /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);  // third-party browsers on iOS cannot use speech recognition
+if (!Rec || IOS_BROWSER) {
+  $('mic').hidden = true;
+  $('question').placeholder = 'Who is the top scorer? (tip: use your keyboard mic to dictate)';
+} else {
   let active = null;
   $('mic').onclick = () => {
     if (active) { active.stop(); return; }
