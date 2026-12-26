@@ -94,6 +94,7 @@ Use a separate database for local work, because the simulator writes balls conti
 - One instance with an in-memory hub. Next: Redis pub/sub for several instances.
 - Rate limits are per instance and in memory.
 - AI quota on the free tier is limited, hence the caching.
+- Voice input uses the browser's speech recognition: it works in Chrome on desktop and Android. Chrome, Firefox and Edge on iOS cannot use it, so the mic button is hidden there and users can dictate with the keyboard's mic key.
 - Next: AI innings summary and wicket push notifications.
 
 ## AI usage log
