@@ -27,7 +27,7 @@ These two accounts were **created by hand** on the live site, and the admin role
 | M6 AI | Done | Commentary never blocks the feed. "Ask the match" answers only from SQL aggregates and rejects unsupported numbers. |
 | M7 Product quality | Done | Responsive UI, dark mode, loading, empty and error states, keyboard and screen-reader basics. |
 | Bonus: PWA with offline scorecard | Done | Service worker, manifest and icon. Cached scorecard shows when offline. |
-| Bonus: voice "Ask the match" | Done | Browser speech recognition (Chrome). |
+| Bonus: voice "Ask the match" | Done | Browser speech recognition in Chrome on desktop and Android. The transcript is shown for review before it is sent. Hidden on iOS browsers, where the keyboard dictation key can be used. |
 | G1 Redis pub/sub, 2 instances | Not done | Single instance. See ARCHITECTURE.md for the plan. |
 | G2 AI innings summary | Not done | |
 | Bonus: wicket push notifications | Not done | |

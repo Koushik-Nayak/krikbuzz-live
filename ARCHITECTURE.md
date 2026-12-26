@@ -36,6 +36,7 @@ flowchart TD
 - **Realtime Hub:** `WebSocketConfig`, `LiveSocketHandler`, `MatchHub`
 - **Predictions & Chat:** `PredictionController`, `PredictionRepository`, `ChatController`
 - **AI Layer:** `LlmClient`, `Commentator`, `AskController`
+- **Frontend (static):** `index.html`, `style.css`, `app.js`, `sw.js` (service worker), `manifest.json`, `icon.svg`
 
 ## 3. Data Model (`schema.sql`)
 
@@ -76,7 +77,7 @@ How a reconnecting fan gets every missed ball in order, with no gaps or duplicat
 ## 7. Runtime Tuning
 
 - **Dockerfile JVM flags (Render Free 512 MB):** `-Xmx200m -Xms64m -Xss256k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+ExitOnOutOfMemoryError`
-- **HikariCP (`application.properties`):** `maximum-pool-size=5`, `minimum-idle=1`, `connection-timeout=15000` (well below Aiven Free's 20-connection limit).
+- **HikariCP (`application.properties`):** `maximum-pool-size=5`, `minimum-idle=1`, `connection-timeout=15000` (kept small to stay within the Aiven Free plan's connection limit).
 - **JWT:** `app.jwt.ttl-hours=72`.
 
 ## 8. Key Trade-offs & What Breaks First at 100,000 Fans
@@ -91,9 +92,14 @@ How a reconnecting fan gets every missed ball in order, with no gaps or duplicat
 **What breaks first at 100,000 concurrent fans:**
 1. **Single-container RAM, sockets, and executors:** `-Xmx200m` heap, OS file-descriptor limits, and 100k per-client executors exhaust memory and sockets on one instance first.
 2. **Fan-out CPU/egress:** Broadcasting every ball from one JVM pushes tail latency above 1 s.
-3. **Database connections:** Concurrent logins, chat, predictions, and Ask queries saturate Hikari (`5`) and Aiven Free (`20` conns).
+3. **Database connections:** Concurrent logins, chat, predictions, and Ask queries saturate Hikari (`5`) and the Aiven Free connection limit.
 4. **Singleton state:** In-memory `MatchHub`, rate limits, and `@Scheduled` simulator cannot run directly on multiple replicas.
 5. **Reconnect storms:** after a network blip, many fans reconnect together and each `join()` replays up to `2000` balls while holding the hub lock. Fix: cap the replay window, let clients catch up over `GET /balls?since=` (cacheable, served from a CDN), and add jittered back-off, which the client already has.
 6. **AI quota:** commentary and Ask depend on a free-tier LLM quota. Commentary is cached per delivery type, and Ask is rate limited per user, so a traffic spike cannot exhaust the quota through commentary.
 
 **Scaling path:** Horizontally scale stateless WebSocket gateway nodes behind a load balancer synced via **Redis Pub/Sub** (replacing per-client executors with bounded non-blocking queues), isolate `Simulator` as a single leader/worker, move rate limits to Redis, and put **PgBouncer** + read replicas/caching in front of PostgreSQL.
+
+## 9. PWA & Voice (frontend)
+
+- **Offline scorecard:** `sw.js` pre-caches the app shell and uses a network-first strategy for `GET` requests to the balls, leaderboard and matches endpoints. Online, users always get fresh data; offline, the service worker serves the last saved copy. On load the page also fetches `balls?since=0` and renders it through the same `addBall()` path, so the scoreboard appears even before the WebSocket connects.
+- **Voice "Ask the match":** uses the browser's SpeechRecognition API (Chrome on desktop and Android). The transcript is shown for review before it is sent. Chrome, Firefox and Edge on iOS cannot use this API, so the mic button is hidden there and users can dictate with the keyboard's mic key instead.
