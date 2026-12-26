@@ -61,7 +61,7 @@ These two accounts were **created by hand** on the live site, and the admin role
 
 - **Backend:** Java 21, Spring Boot 4.2.1 (WebMVC, WebSocket, JDBC, `spring-security-crypto`)
 - **Database:** PostgreSQL on Aiven Free (HikariCP pool of 5)
-- **AI:** Groq. `openai/gpt-oss-20b` for commentary and Q&A, `openai/gpt-oss-120b` for moderation.
+- **AI:** Groq. `openai/gpt-oss-20b` for commentary and Q&A, `openai/gpt-oss-120b` for moderation and as a fallback when the smaller model is rate limited (429). Set `LLM_COMMENTARY_ENABLED=false` to turn background commentary generation off.
 - **Frontend:** vanilla HTML, CSS and JavaScript served by Spring Boot, plus a service worker
 - **Hosting:** Docker on Render Free, monitored by UptimeRobot
 
